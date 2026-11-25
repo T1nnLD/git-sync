@@ -1,0 +1,22 @@
+[Unit]
+Description=Rust Git synchronization agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=git-sync
+Group=git-sync
+WorkingDirectory=/srv/git-sync-demo-control
+EnvironmentFile=-/etc/git-sync/demo.env
+ExecStart=/usr/local/bin/git-sync-rs -c /etc/git-sync/demo.yaml --no-tui
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

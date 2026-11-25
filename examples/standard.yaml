@@ -1,0 +1,29 @@
+config:
+  branch: main
+  remote: origin
+  interval: 10
+  command_timeout_secs: 120
+  git_timeout_secs: 30
+  allow_dirty_reset: false
+  allow_history_rewrite: false
+  retry:
+    max_attempts: 3
+    initial_delay_secs: 5
+    max_delay_secs: 300
+    allow_replay: true
+  deploy:
+    - node --check src/server.js
+    - systemctl --user restart git-sync-demo@standard.service
+    - >-
+      curl --silent --show-error --fail --retry 10 --retry-connrefused
+      --retry-delay 1 --max-time 3 --retry-max-time 30 http://127.0.0.1:3000/health
+      | node /opt/git-sync-hooks/verify-health.js standard "$GIT_SYNC_TARGET_SHA"
+  logging:
+    enabled: true
+    path: /srv/git-sync-runtime/standard.log
+    max_bytes: 10485760
+    retained_files: 3
+    level: info
+    format: text
+  tg_api:
+    enabled: false

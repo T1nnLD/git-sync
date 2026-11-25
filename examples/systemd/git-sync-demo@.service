@@ -1,0 +1,13 @@
+# User service: ~/.config/systemd/user/git-sync-demo@.service
+[Unit]
+Description=Git sync demo Node service (%i)
+[Service]
+Type=simple
+ExecStart=/opt/git-sync-hooks/start-node.sh %i
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+KillMode=control-group
+NoNewPrivileges=true
+[Install]
+WantedBy=default.target

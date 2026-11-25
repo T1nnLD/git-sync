@@ -1,0 +1,56 @@
+config:
+  branch: main
+  remote: origin
+  interval: 10
+  command_timeout_secs: 120
+  git_timeout_secs: 30
+  healthcheck_timeout_secs: 10
+  healthcheck_attempts: 5
+  allow_dirty_reset: false
+  allow_history_rewrite: false
+  retry:
+    max_attempts: 3
+    initial_delay_secs: 5
+    max_delay_secs: 300
+    allow_replay: false
+  blue_green:
+    enabled: true
+    initial_active_slot: blue
+    before_switch: []
+    after_switch: []
+    verify_active: /opt/git-sync-hooks/verify-route.sh
+    rollback:
+      - /opt/git-sync-hooks/rollback.sh
+    # Both services remain alive to allow rollback and graceful request draining.
+    stop_old_delay_secs: 30
+    stop_old: []
+    # Delay is used only when stop_old is configured; old-slot stop is optional.
+    blue:
+      workdir: /srv/git-sync-demo-blue
+      pre_deploy: []
+      deploy:
+        - /opt/git-sync-hooks/deploy-slot.sh
+      post_deploy: []
+      # Before-switch failures stop only this exact target instance, never the old slot.
+      cleanup_failed:
+        - 'case "$GIT_SYNC_SLOT" in blue|green) systemctl --user stop "git-sync-demo@${GIT_SYNC_SLOT}.service" ;; *) exit 2 ;; esac'
+      healthcheck: /opt/git-sync-hooks/check-health.sh
+      activate:
+        - /opt/git-sync-hooks/activate.sh
+    green:
+      workdir: /srv/git-sync-demo-green
+      pre_deploy: []
+      deploy:
+        - /opt/git-sync-hooks/deploy-slot.sh
+      post_deploy: []
+      # Before-switch failures stop only this exact target instance, never the old slot.
+      cleanup_failed:
+        - 'case "$GIT_SYNC_SLOT" in blue|green) systemctl --user stop "git-sync-demo@${GIT_SYNC_SLOT}.service" ;; *) exit 2 ;; esac'
+      healthcheck: /opt/git-sync-hooks/check-health.sh
+      activate:
+        - /opt/git-sync-hooks/activate.sh
+  logging:
+    enabled: true
+    path: /srv/git-sync-runtime/blue-green.log
+  tg_api:
+    enabled: false

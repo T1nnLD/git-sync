@@ -1,0 +1,12 @@
+version: 2
+
+repository:
+  url: git@github.com:you/project.git
+  branch: master
+
+app:
+  command: ["node", "src/server.js"]
+  healthcheck: /health
+
+http:
+  listen: 127.0.0.1:8080

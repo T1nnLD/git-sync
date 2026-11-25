@@ -1,0 +1,8 @@
+# Root-owned system service: /etc/systemd/system/git-sync-proxy@.service
+[Unit]
+Description=Switch demo nginx upstream to %i
+After=nginx.service
+[Service]
+Type=oneshot
+ExecStart=/opt/git-sync-admin/proxy-switch-admin.sh %i
+TimeoutStartSec=20
