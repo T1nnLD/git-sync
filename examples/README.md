@@ -41,8 +41,8 @@ Syntax checks do not start services, modify nginx, or deploy:
 
 ```bash
 node --check src/server.js
-node --check git-sync-rs/examples/hooks/verify-health.js
-bash -n git-sync-rs/examples/hooks/start-node.sh
+node --check examples/hooks/verify-health.js
+bash -n examples/hooks/start-node.sh
 # Repeat bash -n for the other .sh hooks.
 ```
 

@@ -108,7 +108,7 @@ impl Fixture {
             .into()
     }
     fn run(&self, args: &[&str]) -> Output {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_git-sync-rs"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_git-sync"));
         cmd.current_dir(&self.checkout)
             .arg("-c")
             .arg(&self.config)
@@ -441,7 +441,7 @@ fn deploy_secrets_are_masked_in_console_state_and_log() {
     let log = f.root.join("external.log");
     fs::write(&f.config, format!("config:\n  branch: main\n  deploy:\n    - 'printf \"%s\" \"$REVIEW_TOKEN\" >&2; exit 1'\n  logging:\n    enabled: true\n    path: {}\n    redact_env: [REVIEW_TOKEN]\n", log.display())).unwrap();
     let secret = "integration-credential-48219";
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_git-sync-rs"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_git-sync"));
     cmd.current_dir(&f.checkout)
         .arg("-c")
         .arg(&f.config)
@@ -590,7 +590,7 @@ fn sigterm_cancels_live_deploy_and_its_process_group() {
         delayed.display()
     );
     f.configure(&[&hook], "");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_git-sync-rs"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_git-sync"))
         .current_dir(&f.checkout)
         .arg("-c")
         .arg(&f.config)

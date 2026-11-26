@@ -19,7 +19,7 @@ impl Fixture {
         Self(path)
     }
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_git-sync-rs"))
+        Command::new(env!("CARGO_BIN_EXE_git-sync"))
             .current_dir(&self.0)
             .env("HOME", &self.0)
             .env("XDG_CONFIG_HOME", self.0.join("config"))
@@ -162,7 +162,7 @@ fn service_init_lifecycle_is_owned_idempotent_and_preserves_data() {
     )
     .unwrap();
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_git-sync-rs"))
+        Command::new(env!("CARGO_BIN_EXE_git-sync"))
             .current_dir(&f.0)
             .env("HOME", &f.0)
             .env("PATH", &path)

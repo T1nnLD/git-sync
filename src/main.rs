@@ -38,6 +38,7 @@ static TUI: AtomicBool = AtomicBool::new(false);
 
 #[derive(Parser, Debug)]
 #[command(
+    name = "git-sync",
     version,
     about = "Bounded Git synchronization and supervised deployment agent"
 )]
@@ -142,8 +143,8 @@ fn execute() -> Result<()> {
                 let layout = managed_layout::ManagedLayout::from_config_path(&args.config)?;
                 println!("Service enabled and started: {unit} (application readiness is separate)");
                 println!("Config: {:?}", layout.managed_config);
-                println!("Check: git-sync-rs status -c {:?}", layout.managed_config);
-                println!("Logs: git-sync-rs logs -c {:?}", layout.managed_config);
+                println!("Check: git-sync status -c {:?}", layout.managed_config);
+                println!("Logs: git-sync logs -c {:?}", layout.managed_config);
             }
             ManagedCommand::Status => println!("{}", managed_control::status(&args.config)?),
             ManagedCommand::Logs { stream, lines } => print!(
@@ -1160,7 +1161,7 @@ fn init_ui(runtime: &RuntimeContext, config: &Config) -> Result<()> {
         ),
         format!(
             "{}   {}",
-            style("git-sync-rs").bold().cyan(),
+            style("git-sync").bold().cyan(),
             style("sync • deploy • rollout • dashboard").dim()
         ),
         format!(

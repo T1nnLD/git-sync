@@ -10,10 +10,10 @@ git-sync запускает приложение из Git и обновляет 
 
 ```bash
 mkdir -p ~/.local/bin
-cp /path/to/git-sync-rs ~/.local/bin/git-sync-rs
+cp /path/to/git-sync ~/.local/bin/git-sync
 ```
 
-Убедитесь, что `~/.local/bin` входит в `PATH`. При сборке из исходников выполните `cargo build --release --locked` в каталоге `git-sync-rs` и скопируйте `target/release/git-sync-rs`.
+Убедитесь, что `~/.local/bin` входит в `PATH`. При сборке из исходников выполните `cargo build --release --locked` в корне репозитория (рядом с `Cargo.toml`) и скопируйте `target/release/git-sync`.
 
 Создайте, например, `~/myapp.yaml`:
 
@@ -34,8 +34,8 @@ http:
 ## Первый запуск
 
 ```bash
-git-sync-rs init -c ~/myapp.yaml --dry-run
-git-sync-rs init -c ~/myapp.yaml
+git-sync init -c ~/myapp.yaml --dry-run
+git-sync init -c ~/myapp.yaml
 ```
 
 Первая команда проверяет конфигурацию и показывает идентификатор и пути, но не проверяет доступ к репозиторию, зависимости или порты. Вторая подготавливает проект и запускает пользовательскую службу. Для работы после выхода из сеанса и перезагрузки нужен linger; если он выключен, включите его для своего пользователя:
@@ -44,7 +44,7 @@ git-sync-rs init -c ~/myapp.yaml
 loginctl enable-linger "$USER"
 ```
 
-Если команда требует прав администратора, обратитесь к администратору. При отсутствии user bus или systemd можно запустить `git-sync-rs init -c ~/myapp.yaml --foreground` под внешним supervisor или в терминале; сам по себе этот режим не обеспечивает автозапуск после перезагрузки.
+Если команда требует прав администратора, обратитесь к администратору. При отсутствии user bus или systemd можно запустить `git-sync init -c ~/myapp.yaml --foreground` под внешним supervisor или в терминале; сам по себе этот режим не обеспечивает автозапуск после перезагрузки.
 
 Запуск службы ещё не означает готовность приложения: проверьте `http://127.0.0.1:8080/health` (или свой адрес и путь). Редактируйте управляемую копию конфигурации, путь к которой выводит init, затем выполняйте `restart`. Её путь также можно передавать через `-c`. Сохраняйте исходный файл на прежнем месте: его канонический путь определяет проект.
 
@@ -70,9 +70,9 @@ loginctl enable-linger "$USER"
 После устранения причины сбоя можно явно разрешить повторную попытку:
 
 ```bash
-git-sync-rs stop -c ~/myapp.yaml
-git-sync-rs recover --retry-failed -c ~/myapp.yaml
-git-sync-rs start -c ~/myapp.yaml
+git-sync stop -c ~/myapp.yaml
+git-sync recover --retry-failed -c ~/myapp.yaml
+git-sync start -c ~/myapp.yaml
 ```
 
 Сначала убедитесь, что повтор сборки и её внешних действий допустим. Recovery очищает запрет повтора, сохраняя последний успешный релиз. При работающем агенте, занятом входном порте или неоднозначном rollback/cleanup команда откажется работать; состояние вручную не удаляйте.

@@ -35,13 +35,13 @@ Python live-harness не запускался; production nginx/systemd не м�
 Из корня проекта (shell + системные Linux/GNU инструменты, без новых crates):
 
 ```sh
-cd git-sync-rs
+# Из корня репозитория, рядом с Cargo.toml
 cargo build --release --offline
-./benchmarks/sync-idle.sh ./target/release/git-sync-rs 600 20
+./benchmarks/sync-idle.sh ./target/release/git-sync 600 20
 ```
 
 Для повторения именно старой версии передать замороженную копию вместо
-`target/release/git-sync-rs`. Скрипт копирует и strip-ует бинарник в новый
+`target/release/git-sync`. Скрипт копирует и strip-ует бинарник в новый
 приватный `/tmp/git-sync-idle.*`, создаёт собственный bare remote и checkout,
 делает один commit (26 bytes payload, 3 loose objects / 12 KiB), запускает
 legacy sync-only с polling 10s без deploy/hooks/app/nginx. Fetch/reset
@@ -64,7 +64,7 @@ Raw data сохраняются в `/tmp`, в Git их добавлять не �
 Команда текущего скрипта:
 
 ```sh
-./git-sync-rs/benchmarks/sync-idle.sh /tmp/git-sync-baseline-before-managed/agent 60 20
+./benchmarks/sync-idle.sh /tmp/git-sync-baseline-before-managed/agent 60 20
 ```
 
 Raw: `/tmp/git-sync-idle.mm0Bmnj8/` (`environment.txt`, `fixture.txt`,

@@ -1,0 +1,36 @@
+# Rust agent: safe sync-only example. Keep production config outside the checkout.
+# Foreground supervised deploy examples: examples/README.md
+config:
+  branch: master
+  remote: origin
+  interval: 10
+  allow_dirty_reset: false
+  # A force-push or committed local divergence needs separate explicit permission.
+  allow_history_rewrite: false
+  # ignore excludes deploy triggers; it does NOT preserve tracked local files.
+  ignore: []
+  deploy: []
+  command_timeout_secs: 120
+  git_timeout_secs: 30
+  healthcheck_timeout_secs: 10
+  healthcheck_attempts: 3
+  retry:
+    max_attempts: 3
+    initial_delay_secs: 5
+    max_delay_secs: 300
+    # Enable only for pipelines known to be safe to repeat.
+    allow_replay: false
+  blue_green:
+    enabled: false
+  tg_api:
+    # Integration is not yet implemented; enabled: true is rejected.
+    enabled: false
+  logging:
+    enabled: true
+    # This legacy default is redirected under the Git common directory.
+    path: .git-sync/git-sync.log
+    max_bytes: 10485760
+    retained_files: 3
+    level: info
+    format: text
+    redact_env: []

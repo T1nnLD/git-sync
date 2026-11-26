@@ -1,29 +1,27 @@
 # Historical blue/green smoke test
 
-This document records the temporary harness used for the completed Node/nginx check.
-The project is developed in Rust only. This Python harness is not the supported
-development or CI path and is scheduled for replacement by a Rust integration
-test runnable through Cargo. The commands below describe the historical method;
-Python must not become a project prerequisite. See `MANAGED_MODE_PLAN.md` for the
-replacement plan.
+This document preserves the method and checks of the completed historical
+Node/nginx smoke test. The obsolete `blue_green_live.py` harness and its bytecode
+have been removed. Python is not a project dependency. Historical evidence remains
+in the original workspace's `.git-sync/reports/2026-10-27-blue-green/` directory;
+that ignored runtime directory is not distributed with the standalone repository.
 
-`blue_green_live.py` uses Python's standard library, installed Node.js, nginx, Git,
-and a previously built Rust agent. It does not install dependencies or use systemd,
-sudo, production repositories, global process matching, or privileged ports.
-
-From the workspace root:
+Supported live checks now use the Rust integration suite. From the repository
+root, with Linux, Git, nginx and permission to bind loopback sockets:
 
 ```sh
-cargo build --manifest-path git-sync-rs/Cargo.toml --locked
-python3 git-sync-rs/tests/blue_green_live.py \
-  --binary git-sync-rs/target/debug/git-sync-rs \
-  --server-source src/server.js \
-  --output-dir /tmp/git-sync-live-evidence-UNIQUE
+cargo test --locked --test managed_live -- --ignored --test-threads=1 --skip managed_systemd_cgroup --skip managed_idle_resource_budget
 ```
 
-Use a **new** output directory. The test needs permission to bind loopback TCP ports
-and a private Unix socket. In restricted environments, run the complete test with
-that permission; compilation and `--help` do not need sockets.
+See the [README](../README.md) for the separate systemd and resource checks, and
+the [managed plan](../MANAGED_MODE_PLAN.md) for remaining validation work.
+
+## Historical method
+
+The removed harness used Python's standard library, Node.js, nginx, Git and a
+previously built Rust agent. It did not install dependencies or use systemd,
+sudo, production repositories, global process matching or privileged ports.
+The description below records that historical method, not current run instructions.
 
 Each independent scenario creates a private `/tmp/bg-live-*` fixture: local bare
 origin, author repository, control clone, two detached linked worktrees, external

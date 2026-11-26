@@ -1,25 +1,30 @@
-# git-sync-rs
+# git-sync
 
-A Rust Git synchronization and deployment agent for Unix. It fetches one configured remote branch, resolves a commit SHA, checks checkout safety, synchronizes to that SHA, and records deployment success only after required commands and readiness checks complete. The Python implementation is outside this application's scope. Linux is the supported environment for the supplied systemd/nginx examples.
+A Rust Git synchronization and deployment agent for Unix. It fetches one configured remote branch, resolves a commit SHA, checks checkout safety, synchronizes to that SHA, and records deployment success only after required commands and readiness checks complete. Linux is the supported environment for the supplied systemd/nginx examples.
 
 [Короткая инструкция на русском](QUICKSTART.ru.md) covers the recommended managed v2 setup and daily commands. The checkout-based instructions below also cover the existing v1 hook mode.
 
 ## Build and run
 
 ```bash
-cd git-sync-rs
+# Run from the repository root (the directory containing Cargo.toml).
 cargo build --locked
 cargo test --locked
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
+The executable is `target/debug/git-sync` (or `target/release/git-sync` after
+`cargo build --release --locked`). This repository includes the example
+`git-sync.conf.yaml`, the Node demo at `src/server.js` (built-in modules only),
+and the [development plan](MANAGED_MODE_PLAN.md) and [task history](TODO.md).
+
 Run the binary from the repository it should synchronize. Use a dedicated deployment checkout, and keep configuration, secrets, persistent application data, and service definitions outside every synchronized checkout. Relative configuration paths resolve from the current directory when present, otherwise from the repository root; paths inside the configuration resolve relative to its file.
 
 ```bash
 cd /srv/git-sync-demo-control
-/path/to/git-sync-rs -c /etc/git-sync/demo.yaml --validate-config
-/path/to/git-sync-rs -c /etc/git-sync/demo.yaml --once --no-tui
+/path/to/git-sync -c /etc/git-sync/demo.yaml --validate-config
+/path/to/git-sync -c /etc/git-sync/demo.yaml --once --no-tui
 ```
 
 The configuration is read once; restart the agent to apply changes. A clean checkout does not implicitly trigger a first deployment. Use `--launch-deploy` to deploy the fetched target even when the checkout already matches it. The binary must exist outside a checkout that deployment can replace.
@@ -31,9 +36,9 @@ can be validated outside a Git checkout. `init --dry-run` prints a
 stable project identifier and planned XDG paths without creating files or services:
 
 ```bash
-git-sync-rs -c /path/to/managed.yaml --validate-config
-git-sync-rs -c /path/to/managed.yaml --print-effective-config
-git-sync-rs init -c /path/to/managed.yaml --dry-run
+git-sync -c /path/to/managed.yaml --validate-config
+git-sync -c /path/to/managed.yaml --print-effective-config
+git-sync init -c /path/to/managed.yaml --dry-run
 ```
 
 `init --foreground -c PATH` runs managed **blue/green deployment**: it creates
@@ -128,7 +133,8 @@ cargo test --locked --test managed_live -- --ignored --test-threads=1 --skip man
 ```
 
 They use private temporary repositories, ports and nginx configuration. The CI
-workflow also runs these tests; the earlier Python harness remains historical.
+workflow also runs these tests. The obsolete Python harness has been removed;
+its completed checks are described in [the historical report](tests/BLUE_GREEN_LIVE.md).
 
 The separate systemd test creates and removes a transient user unit, without
 changing linger or installing a permanent service. Run it only where a real
@@ -142,7 +148,7 @@ The ten-minute resource check requires an explicitly selected release binary:
 
 ```bash
 cargo build --release --locked
-GIT_SYNC_TEST_BINARY="$PWD/target/release/git-sync-rs" cargo test --locked --test managed_live managed_idle_resource_budget -- --ignored --exact --nocapture
+GIT_SYNC_TEST_BINARY="$PWD/target/release/git-sync" cargo test --locked --test managed_live managed_idle_resource_budget -- --ignored --exact --nocapture
 ```
 
 It samples agent/nginx RSS and CPU including reaped Git children, reports app

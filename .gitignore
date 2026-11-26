@@ -1,1 +1,20 @@
-target/
+# Build output and runtime state.
+/target/
+/.git-sync/
+/node_modules/
+
+# Local tooling and private configuration.
+/.agents
+/.codex
+/.aws
+.env
+.env.*
+*.local.yaml
+*.local.yml
+*.pem
+*.key
+
+# Legacy tooling caches must not be committed.
+__pycache__/
+*.py[oc]
+.venv/

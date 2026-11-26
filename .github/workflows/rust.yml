@@ -1,0 +1,35 @@
+name: Rust
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: Release binary size budget
+        run: |
+          cargo build --release --locked
+          strip target/release/git-sync
+          bytes=$(stat -c%s target/release/git-sync)
+          echo "Release binary: $bytes bytes (limit 10485760)"
+          test "$bytes" -le 10485760
+      - name: Install nginx for isolated managed tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx
+      - name: Managed foreground live tests (Rust fixtures)
+        run: cargo test --locked --test managed_live -- --ignored --test-threads=1 --skip managed_systemd_cgroup --skip managed_idle_resource_budget

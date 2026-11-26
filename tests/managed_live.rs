@@ -186,7 +186,7 @@ impl Fixture {
     fn cli(&self) -> Command {
         let mut command = Command::new(
             std::env::var_os("GIT_SYNC_TEST_BINARY")
-                .unwrap_or_else(|| env!("CARGO_BIN_EXE_git-sync-rs").into()),
+                .unwrap_or_else(|| env!("CARGO_BIN_EXE_git-sync").into()),
         );
         command
             .current_dir(&self.root)
@@ -394,7 +394,7 @@ fn managed_systemd_cgroup_survives_agent_sigkill() {
     ]);
     command.arg(format!("--setenv=PATH={}", std::env::var("PATH").unwrap()));
     let out = command
-        .arg(env!("CARGO_BIN_EXE_git-sync-rs"))
+        .arg(env!("CARGO_BIN_EXE_git-sync"))
         .args(["init", "--foreground", "-c"])
         .arg(f.root.join("input.yaml"))
         .output()
