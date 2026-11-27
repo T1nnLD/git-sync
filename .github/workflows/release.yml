@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust and checks
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+
+      - name: Check tag matches Cargo version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "git-sync-rs") | .version')
+          if [[ "$RELEASE_TAG" != "v$version" ]]; then
+            echo "Tag $RELEASE_TAG must match Cargo.toml version v$version" >&2
+            exit 1
+          fi
+
+      - name: Formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Install nginx for isolated managed tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx
+
+      - name: Managed foreground live tests (Rust fixtures)
+        run: cargo test --locked --test managed_live -- --ignored --test-threads=1 --skip managed_systemd_cgroup --skip managed_idle_resource_budget
+
+      - name: Build and package Linux x86_64 binary
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cargo build --release --locked --bin git-sync
+          mkdir -p dist/package
+          install -m 755 target/release/git-sync dist/package/git-sync
+          strip dist/package/git-sync
+          bytes=$(stat -c%s dist/package/git-sync)
+          echo "Release binary: $bytes bytes (limit 10485760)"
+          test "$bytes" -le 10485760
+          dist/package/git-sync --version
+          archive="git-sync-${RELEASE_TAG}-linux-x86_64.tar.gz"
+          tar -czf "dist/$archive" -C dist/package git-sync
+          cd dist
+          sha256sum "$archive" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          existing_releases=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" \
+            | jq -er --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | length')
+          if [[ "$existing_releases" != 0 ]]; then
+            echo "A draft or published release already exists for $RELEASE_TAG; inspect it before retrying." >&2
+            exit 1
+          fi
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" \
+            "dist/git-sync-${RELEASE_TAG}-linux-x86_64.tar.gz" \
+            dist/SHA256SUMS \
+            --verify-tag --draft --generate-notes \
+            --title "git-sync $RELEASE_TAG" \
+            --notes "Linux x86_64 binary built on Ubuntu 24.04 with glibc. Older glibc systems and Alpine/musl are not supported by this asset; build from source there. Verify the archive using SHA256SUMS." \
+            "${flags[@]}"
