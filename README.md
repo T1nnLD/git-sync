@@ -1,60 +1,40 @@
 <div align="center">
 
-# 🔄 git-sync
+# git-sync
 
-**Обновляйте приложение из Git: сборка → проверка → переключение трафика.**
+**Deploy an HTTP application from Git: build, verify, switch traffic.**
 
-![Rust](https://img.shields.io/badge/Rust-2024-orange?logo=rust)
-![Linux](https://img.shields.io/badge/Linux-managed_v2-blue?logo=linux&logoColor=white)
-![Blue / Green](https://img.shields.io/badge/Deploy-blue_%2F_green-2ea44f)
+Rust 2024 · Linux · Blue/green deployment
 
-[Быстрый старт](QUICKSTART.ru.md) · [Конфигурация](examples/managed.yaml) · [Справочник v2](docs/MANAGED.md) · [GitHub Releases](docs/RELEASING.md)
+[Quick start](#quick-start) · [Configuration](examples/managed.yaml) · [Managed v2 reference](docs/MANAGED.md) · [Releases](#build-test-and-release)
 
 </div>
 
-`git-sync` — агент на Rust для запуска и обновления HTTP-приложения из одной Git-ветки. В режиме **managed v2** он создаёт два рабочих каталога — **blue** и **green**, запускает приложение и отдельный nginx, а затем следит за новыми коммитами.
+`git-sync` is a Rust agent that runs and updates an HTTP application from a single Git branch. In **managed v2** mode, it maintains two worktrees, **blue** and **green**, runs the application and a dedicated nginx instance, and watches for new commits.
 
-| Что делает | Зачем это нужно |
+| Capability | Purpose |
 | --- | --- |
-| 🛠️ Готовит новую версию в неактивном слоте | Сборка проходит отдельно от работающего приложения |
-| 🩺 Проверяет приложение и маршрут nginx | Успех фиксируется после проверки нового маршрута |
-| ↩️ Пытается вернуть старый маршрут при ошибке переключения | Предыдущий релиз остаётся доступен для восстановления |
-| 📋 Сохраняет SHA, состояние и журналы | Можно проверить, какой релиз запущен и где произошла ошибка |
-| ⚙️ Устанавливает пользовательскую службу systemd | Агент управляет приложением и nginx без установки системного сервиса |
+| Build in the inactive slot | Prepare the next release separately from the running application |
+| Check application readiness and the nginx route | Record success only after verifying the new route |
+| Attempt to restore the previous route after a failed switch | Keep the previous release available for recovery |
+| Persist commit SHAs, deployment state, and logs | Identify the running release and investigate failures |
+| Install a systemd user service | Manage the agent, application, and nginx without a system service |
 
-> [!NOTE]
-> Начните с **managed v2**, если хотите, чтобы агент управлял приложением и nginx. Для существующего деплоя через Bash hooks и внешний supervisor сохранён [режим v1](docs/LEGACY.md). Их конфигурации и команды запуска различаются.
+Use **managed v2** to let the agent manage the application and nginx. [Legacy v1](docs/LEGACY.md) remains available for Bash hooks and an external supervisor; it uses different configuration and startup commands.
 
-## Как проходит обновление
+## How deployment works
 
-```mermaid
-flowchart LR
-    Git["Новый SHA в ветке"] --> Build["🛠️ Сборка в неактивном слоте"]
-    Build --> Check{"🩺 Приложение готово?"}
-    Check -->|Да| Switch["Переключение nginx"]
-    Check -->|Нет| Keep["Текущий маршрут остаётся"]
-    Switch --> Verify{"Новый маршрут проверен?"}
-    Verify -->|Да| Save["Сохранение успешного SHA"]
-    Save --> Drain["Drain → остановка старого слота"]
-    Verify -->|Нет| Rollback["↩️ Возврат и проверка старого маршрута"]
-    Rollback -->|Успешно| Keep
-    Rollback -->|Ошибка| Stop["Остановка → требуется восстановление"]
+![Deployment flow: prepare the inactive slot, check readiness, switch and verify nginx, record success, then drain the old slot. A failed switch triggers an attempt to restore and verify the previous route.](docs/assets/deployment.svg)
 
-    style Build fill:#fff3cd,stroke:#bf8700,color:#24292f
-    style Check fill:#ddf4ff,stroke:#0969da,color:#24292f
-    style Save fill:#dafbe1,stroke:#1a7f37,color:#24292f
-    style Rollback fill:#ffebe9,stroke:#cf222e,color:#24292f
-```
+After a successful switch, the old slot has **10 seconds** by default to finish requests before shutdown. Preparation failures leave the current route in place. A failed switch triggers an attempt to restore and verify the previous route; if verification fails, the agent stops for recovery. Route rollback does not undo database migrations or external build actions. On first startup, the agent deploys immediately and has no previous release to restore.
 
-После успешного переключения старому слоту даётся время завершить запросы — по умолчанию **10 секунд**. При первом запуске агент сразу разворачивает приложение; предыдущего релиза для отката ещё нет.
+## Quick start
 
-## Быстрый старт
+### 1. Prepare the host
 
-### 1. Подготовьте окружение
+You need **Linux with procfs, Git, nginx, and your application's runtime**. Building the agent requires Rust with edition 2024 support. Automatic startup requires systemd user services, a reachable user bus, and **linger** enabled.
 
-Нужны **Linux с procfs, Git, nginx и среда выполнения приложения**. Для сборки самого агента нужен Rust с поддержкой edition 2024; для автозапуска — пользовательский systemd с доступным user bus и включённым **linger**.
-
-Соберите агент из корня этого репозитория и установите его вне рабочих каталогов приложения:
+Build from this repository's root and install the agent outside the application's worktrees:
 
 ```bash
 cargo build --release --locked
@@ -62,9 +42,9 @@ install -Dm755 target/release/git-sync "$HOME/.local/bin/git-sync"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Добавьте `~/.local/bin` в `PATH` своего shell для следующих сессий. Держите бинарник по этому постоянному пути: его использует служба.
+Add `~/.local/bin` to your shell's `PATH` for future sessions. Keep the binary at this stable path; the service uses it.
 
-До запуска службы проверьте user bus и включите linger, если он ещё выключен:
+Before installing the service, check the user bus and enable linger if needed:
 
 ```bash
 systemctl --user show-environment >/dev/null
@@ -72,11 +52,11 @@ loginctl show-user "$USER" -p Linger
 loginctl enable-linger "$USER"
 ```
 
-Включение linger зависит от политики хоста; если нужны права, обратитесь к администратору. Сам `git-sync` не включает linger и не вызывает `sudo`.
+Enabling linger depends on host policy; ask your administrator if elevated privileges are required. `git-sync` never enables linger or invokes `sudo` itself.
 
-### 2. Опишите приложение
+### 2. Describe the application
 
-Создайте `~/myapp.yaml` **вне развёртываемого репозитория**:
+Create `~/myapp.yaml` **outside the repository being deployed**:
 
 ```yaml
 version: 2
@@ -90,11 +70,11 @@ http:
   listen: 127.0.0.1:8080
 ```
 
-Замените пример адреса репозитория, ветку и команду своими. Здесь используется Node.js; агент поддерживает другие HTTP-приложения. Приложение должно работать на переднем плане, слушать **`127.0.0.1:$PORT`** с портом из окружения, возвращать успешный HTTP-статус на `/health` и корректно завершаться по SIGTERM. Публичный вход nginx задаётся отдельно — `http.listen`.
+Replace the repository URL, branch, and command with your own. This example uses Node.js; other HTTP applications work too. The application must stay in the foreground, listen on **`127.0.0.1:$PORT`** using the environment variable, return a successful HTTP status at `/health`, and shut down cleanly on SIGTERM. Set nginx's entry point separately with `http.listen`.
 
-Для сборки можно добавить в `app` строку `build: ["npm", "ci"]`. Команды задаются массивами аргументов и выполняются **без shell**. Доступ Git должен работать без интерактивного запроса пароля у пользователя службы; используйте SSH или credential helper, не вставляйте токены в URL. Unit не копирует секреты и `SSH_AUTH_SOCK` из терминала.
+To install dependencies before startup, add `build: ["npm", "ci"]` under `app`. Build and application commands are argument arrays and run **without a shell**. Git access must work without interactive password prompts for the service user. Use SSH or a credential helper; keep tokens out of repository URLs. The unit does not copy secrets or `SSH_AUTH_SOCK` from your terminal.
 
-### 3. Проверьте и запустите
+### 3. Validate and start
 
 ```bash
 git-sync init -c ~/myapp.yaml --dry-run
@@ -105,34 +85,33 @@ git-sync logs -c ~/myapp.yaml --stream agent --lines 100
 curl --fail http://127.0.0.1:8080/health
 ```
 
-`--dry-run` проверяет конфигурацию и показывает будущие пути; он не проверяет remote, зависимости и свободные порты. Успешный запуск службы ещё не подтверждает готовность HTTP — её проверяет последняя команда (нужен `curl`).
+`--dry-run` validates the configuration and shows planned paths. It does not check the remote, dependencies, or port availability. A successful service start does not establish HTTP readiness; the final command checks it and requires `curl`.
 
-Без пользовательского systemd доступен запуск в терминале: `git-sync init -c ~/myapp.yaml --foreground`. Для автозапуска и уборки дочерних процессов после SIGKILL этому режиму нужен внешний cgroup supervisor.
+Without systemd user services, run in the terminal with `git-sync init -c ~/myapp.yaml --foreground`. This mode needs an external cgroup supervisor for automatic startup and cleanup of child processes after SIGKILL.
 
-> [!IMPORTANT]
-> `init` печатает путь **управляемой копии конфигурации**. Изменяйте именно её и перезапускайте агент: исходный YAML не копируется повторно. Сохраните исходный файл на прежнем месте — его канонический путь определяет идентификатор проекта. Управляемую копию тоже можно передавать через `-c`.
+**Configuration ownership:** `init` prints the path to its **managed configuration copy**. Edit that copy and restart the agent; the original YAML is not copied again. Keep the original file at the same location because its canonical path determines the project ID. You can also pass the managed copy to `-c`.
 
-## Повседневная работа
+## Everyday use
 
-Отправляйте коммиты в настроенную ветку обычным `git push`: агент проверяет её каждые **10 секунд** по умолчанию. Для команд ниже добавляйте `-c ~/myapp.yaml` или путь управляемой копии.
+Push commits to the configured branch with `git push`. The agent polls every **10 seconds** by default. Add `-c ~/myapp.yaml` or the managed configuration path to the commands below.
 
-| Команда | Что получите |
+| Command | Result |
 | --- | --- |
-| `git-sync status` | Состояние службы и сохранённого релиза; это не HTTP-проверка |
-| `git-sync logs --stream agent --lines 100` | Последние строки журнала агента |
-| `git-sync logs --stream blue --lines 100` | Вывод приложения; также доступны `green`, `proxy`, `build` |
-| `git-sync stop` / `start` / `restart` | Управление установленной службой |
-| `git-sync remove` | Остановка и удаление службы с сохранением файлов проекта |
-| `git-sync --validate-config` | Проверка YAML без запуска приложения |
-| `git-sync --print-effective-config` | Конфигурация с defaults и скрытыми URL/аргументами команд |
+| `git-sync status` | Service status and persisted release state; does not probe HTTP |
+| `git-sync logs --stream agent --lines 100` | Recent agent log output |
+| `git-sync logs --stream blue --lines 100` | Application output; `green`, `proxy`, and `build` are also available |
+| `git-sync stop` / `start` / `restart` | Control the installed service |
+| `git-sync remove` | Stop and remove the service while preserving project files |
+| `git-sync --validate-config` | Validate YAML without starting the application |
+| `git-sync --print-effective-config` | Show configuration with defaults and redacted URLs and command arguments |
 
-Журналы проекта ограничены **40 MiB** суммарно с ротацией. `logs` показывает только текущий файл, до последних 64 KiB, без непрерывного чтения. Ранние ошибки службы смотрите через `journalctl --user -u ИМЯ_СЛУЖБЫ -n 50`; имя выводит `init`. Лимиты системного journal настраиваются отдельно.
+Project logs rotate within a **40 MiB** total limit. `logs` reads only the current file, up to its last 64 KiB, and does not follow new output. For early service errors, use `journalctl --user -u SERVICE_NAME -n 50`; `init` prints the service name. System journal retention is configured separately.
 
-### Если обновление не удалось
+### Recovering a failed deployment
 
-При ошибке подготовки остаётся старый маршрут. Неудачный или прерванный кандидат не повторяется автоматически; новый последующий коммит может быть обработан. Перезапуск поднимает последний успешный релиз без пересборки.
+Preparation failures leave the old route in place. A failed or interrupted candidate is not retried automatically, though a later commit can be processed. Restarting brings up the last successful release without rebuilding it.
 
-После изучения состояния, журналов и устранения причины можно разрешить повтор:
+After inspecting status and logs and fixing the cause, allow a retry:
 
 ```bash
 git-sync stop -c ~/myapp.yaml
@@ -140,19 +119,19 @@ git-sync recover --retry-failed -c ~/myapp.yaml
 git-sync start -c ~/myapp.yaml
 ```
 
-Сначала убедитесь, что сборку и её внешние действия безопасно повторить. `recover` сохраняет последний успешный релиз и файлы; при неоднозначном rollback или незавершённой уборке он откажется работать. Не удаляйте состояние вручную — порядок восстановления описан в [справочнике v2](docs/MANAGED.md#deployment-and-recovery).
+First make sure the build and its external actions are safe to repeat. `recover` preserves the last successful release and project files. It refuses recovery if rollback is ambiguous or cleanup is incomplete. Follow the [recovery reference](docs/MANAGED.md#deployment-and-recovery) instead of deleting state manually.
 
-## Границы возможностей
+## Operating limits
 
-- **Это один хост и два слота.** Проверки здоровья приостанавливаются во время синхронных Git/build/deploy операций; высокой доступности кластера агент не обеспечивает.
-- **История — только вперёд.** Managed v2 отклоняет force-push, откат ветки, submodules и изменения отслеживаемых файлов в кандидате. Коллизии новых tracked-файлов с артефактами сборки блокируют обновление.
-- **Данные живут отдельно.** Базу, загрузки и секреты храните вне worktree. Откат маршрута не отменяет миграции БД и внешние действия сборки.
-- **Долгие соединения имеют предел.** WebSocket и потоки могут оборваться по истечении drain/shutdown. Размер Git-хранилища и артефактов сборки пока автоматически не ограничивается.
-- **HTTP-вход по умолчанию локальный.** Пример слушает `127.0.0.1:8080`; публичный доступ и TLS требуют отдельной настройки окружения.
+- **One host, two slots.** Health monitoring pauses during synchronous Git, build, and deployment operations. The agent does not provide cluster high availability.
+- **Forward-only history.** Managed v2 rejects force-pushes, branch rewinds, submodules, and changes to tracked files in the candidate. Collisions between new tracked files and build artifacts block deployment.
+- **Separate persistent data.** Keep databases, uploads, and secrets outside the worktrees. Route rollback does not reverse database migrations or external build actions.
+- **Bounded connection lifetime.** WebSockets and streams may disconnect when drain or shutdown timeouts expire. Git storage and build artifacts have no automatic size limit yet.
+- **Local HTTP by default.** The example listens on `127.0.0.1:8080`; public access and TLS need separate host configuration.
 
-## Сборка, проверки и Releases
+## Build, test, and release
 
-Проверки исходников запускаются из каталога с `Cargo.toml`:
+Run source checks from the directory containing `Cargo.toml`:
 
 ```bash
 cargo fmt --all -- --check
@@ -160,16 +139,18 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-Для проверок с настоящими nginx и systemd см. [live-тесты](docs/MANAGED.md#live-tests-and-resource-measurements). [Отчёт об измерениях](benchmarks/MANAGED-2026-11-26.md) описывает конкретную историческую сборку и тестовое окружение; это не гарантия расхода ресурсов вашего приложения.
+For checks with real nginx and systemd, see [live tests](docs/MANAGED.md#live-tests-and-resource-measurements). The [measurement report](benchmarks/MANAGED-2026-11-26.md) covers a specific historical build and test environment; it does not guarantee your application's resource use.
 
-**Как выпустить версию:** следуйте [инструкции GitHub Releases](docs/RELEASING.md). Она описывает номер версии, Git-тег, сборку архива с бинарником `git-sync`, контрольные суммы и публикацию релиза. Выпуск агента и развёртывание вашего приложения — отдельные действия: managed v2 следит за выбранной веткой приложения.
+To release the agent, set the version in `Cargo.toml`, update `Cargo.lock`, and commit the changes. Push a matching `v<VERSION>` tag to run the release workflow. It validates the project and builds a Linux x86_64 archive containing `git-sync`, plus SHA-256 checksums, then creates a **draft GitHub Release**. Review the files and release notes before publishing. The [release guide (Russian)](docs/RELEASING.md) covers commands, compatibility, and failed workflow recovery.
 
-## Документация
+Releasing the agent and deploying your application are separate operations: managed v2 watches the application's configured branch.
 
-| Нужная задача | Куда перейти |
+## Documentation
+
+| Task | Reference |
 | --- | --- |
-| Пройти установку по шагам | [Быстрый старт на русском](QUICKSTART.ru.md) |
-| Настроить managed v2 | [Минимальный YAML](examples/managed.yaml) · [Подробный справочник](docs/MANAGED.md) |
-| Использовать старые hooks или собственный supervisor | [Legacy v1](docs/LEGACY.md) · [Примеры provisioning](examples/README.md) |
-| Выпустить новую версию агента | [GitHub Releases](docs/RELEASING.md) |
-| Посмотреть архитектурный план и оставшиеся задачи | [План managed mode](MANAGED_MODE_PLAN.md) · [TODO](TODO.md) |
+| Follow setup in Russian | [Russian quick start](QUICKSTART.ru.md) |
+| Configure managed v2 | [Minimal YAML](examples/managed.yaml) · [Full reference](docs/MANAGED.md) |
+| Use legacy hooks or your own supervisor | [Legacy v1](docs/LEGACY.md) · [Provisioning examples](examples/README.md) |
+| Release a new agent version | [GitHub Releases guide (Russian)](docs/RELEASING.md) |
+| Review the architecture plan and remaining work | [Managed mode plan](MANAGED_MODE_PLAN.md) · [TODO](TODO.md) |

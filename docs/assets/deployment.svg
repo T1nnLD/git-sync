@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390" role="img" aria-labelledby="title description">
+  <title id="title">Managed v2 deployment</title>
+  <desc id="description">A new commit is built in the inactive slot and checked for readiness. Once ready, nginx switches to the candidate and the new route is verified. Success is recorded before the previous slot drains and stops. Preparation failures retain the current route. A failed switch attempts to restore and verify the previous route; failed restoration stops the agent for recovery. Route rollback does not undo database or external build changes.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#52647a"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="898" height="388" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="sans-serif" fill="#172b4d">
+    <text x="28" y="36" font-size="13" font-weight="700" letter-spacing="1.2">MANAGED V2 / DEPLOYMENT</text>
+    <g fill="none" stroke="#52647a" stroke-width="1.5" marker-end="url(#arrow)">
+      <path d="M268 99H328"/>
+      <path d="M568 99H628"/>
+      <path d="M748 133V175"/>
+      <path d="M628 209H568"/>
+      <path d="M328 209H268"/>
+      <path d="M748 243V288" stroke-dasharray="5 4"/>
+    </g>
+    <g stroke="#94a3b8" fill="#ffffff">
+      <rect x="28" y="65" width="240" height="68" rx="5"/>
+      <rect x="328" y="65" width="240" height="68" rx="5"/>
+      <rect x="628" y="65" width="240" height="68" rx="5"/>
+      <rect x="628" y="175" width="240" height="68" rx="5" fill="#edf4fc" stroke="#5479a4"/>
+      <rect x="328" y="175" width="240" height="68" rx="5"/>
+      <rect x="28" y="175" width="240" height="68" rx="5"/>
+      <rect x="328" y="288" width="540" height="73" rx="5" fill="#f1f5f9"/>
+    </g>
+    <g text-anchor="middle" font-size="17">
+      <text x="148" y="94">New commit</text>
+      <text x="148" y="117" font-size="14" fill="#52647a">Configured Git branch</text>
+      <text x="448" y="94">Prepare inactive slot</text>
+      <text x="448" y="117" font-size="14" fill="#52647a">Checkout and build</text>
+      <text x="748" y="94">Check readiness</text>
+      <text x="748" y="117" font-size="14" fill="#52647a">Start and probe application</text>
+      <text x="748" y="204">Switch nginx</text>
+      <text x="748" y="227" font-size="14" fill="#52647a">Verify the new route</text>
+      <text x="448" y="204">Record success</text>
+      <text x="448" y="227" font-size="14" fill="#52647a">Persist the successful SHA</text>
+      <text x="148" y="204">Drain, then stop</text>
+      <text x="148" y="227" font-size="14" fill="#52647a">Previous slot / 10s default drain</text>
+    </g>
+    <g font-size="13" fill="#52647a">
+      <text x="760" y="159">Ready</text>
+      <text x="577" y="198">Pass</text>
+      <text x="760" y="271">Failed switch</text>
+    </g>
+    <text x="348" y="316" font-size="16">Attempt to restore and verify the previous route</text>
+    <text x="348" y="341" font-size="14" fill="#52647a">If verification fails: stop for recovery.</text>
+    <text x="28" y="304" font-size="14" fill="#52647a">Preparation failure:</text>
+    <text x="28" y="326" font-size="14" fill="#52647a">keep the current route.</text>
+    <text x="28" y="353" font-size="13" fill="#52647a">No previous release on first startup.</text>
+  </g>
+</svg>
