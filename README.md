@@ -4,7 +4,9 @@
 
 **Deploy an HTTP application from Git: build, verify, switch traffic.**
 
-Rust 2024 · Linux · Blue/green deployment
+![Rust 2024](https://img.shields.io/badge/Rust-2024-orange?logo=rust)
+![Linux · managed v2](https://img.shields.io/badge/Linux-managed_v2-blue?logo=linux&logoColor=white)
+![Blue/green deployment](https://img.shields.io/badge/Deploy-blue_%2F_green-2ea44f)
 
 [Quick start](#quick-start) · [Configuration](examples/managed.yaml) · [Managed v2 reference](docs/MANAGED.md) · [Releases](#build-test-and-release)
 
